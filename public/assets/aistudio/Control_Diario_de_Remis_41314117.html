@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Remis Control - Diario</title>
+    <!-- Configuración para instalar como App en Android (PWA) -->
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Remis Control">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f172a'/%3E%3Ccircle cx='50' cy='50' r='26' fill='%2310b981'/%3E%3Ctext x='50' y='60' font-size='34' font-family='Arial,sans-serif' font-weight='bold' text-anchor='middle' fill='white'%3E$%3C/text%3E%3C/svg%3E">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Fuente Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Ajustes para sensación de app nativa en Android */
+        body {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        input {
+            user-select: text;
+        }
+        /* Ocultar flechas en inputs numéricos */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        /* Animación suave para elementos nuevos */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.2s ease-out forwards;
+        }
+        /* Scrollbar sutil */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.3);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-200 flex justify-center">
+
+    <!-- Contenedor principal tipo teléfono Android -->
+    <div class="w-full max-w-md min-h-screen flex flex-col bg-white dark:bg-slate-900 shadow-2xl relative pb-24">
+
+        <!-- Header Superior -->
+        <header class="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
+            <div>
+                <h1 class="text-lg font-bold tracking-tight flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                    Remis Control
+                </h1>
+                <p id="current-date" class="text-xs text-slate-500 dark:text-slate-400 capitalize"></p>
+            </div>
+            <div class="flex items-center gap-2">
+                <!-- Botón Cambiar Tema (Claro / Oscuro) -->
+                <button id="theme-toggle" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 active:scale-95 transition" aria-label="Cambiar tema">
+                    <!-- Icono Sol (visible en modo oscuro) -->
+                    <svg id="icon-sun" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                    </svg>
+                    <!-- Icono Luna (visible en modo claro) -->
+                    <svg id="icon-moon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Contenido Pestaña: JORNADA HOY -->
+        <main id="tab-today" class="flex-1 p-4 space-y-5">
+
+            <!-- Resumen Claro de la Jornada (Dashboard) -->
+            <section class="rounded-2xl bg-slate-900 dark:bg-slate-800/90 text-white p-4 shadow-lg space-y-4">
+                <!-- Mi Dinero Destacado -->
+                <div class="flex items-start justify-between">
+                    <div>
+                        <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Tu parte del día (<span id="dash-pct-label">30</span>% sobre Ingresos)</p>
+                        <p id="total-my-money" class="text-4xl font-extrabold text-emerald-400 tracking-tight mt-1">$ 0</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Calculado sobre el total de Ingresos</p>
+                    </div>
+                    <div class="bg-emerald-500/20 text-emerald-400 p-2.5 rounded-xl">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Subtotales: Generado, Pagado, Neto -->
+                <div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-700/80">
+                    <div>
+                        <p class="text-[11px] text-slate-400">Generado</p>
+                        <p id="total-income" class="text-sm font-bold text-slate-100 mt-0.5">$ 0</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-slate-400">Pagado</p>
+                        <p id="total-expense" class="text-sm font-bold text-rose-400 mt-0.5">$ 0</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-slate-400">Neto Final</p>
+                        <p id="total-net" class="text-sm font-bold text-sky-400 mt-0.5">$ 0</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Casillero 1: Ingresos (Pagos de remis) -->
+            <section class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        Ingresos (Pagos de remis)
+                    </h2>
+                    <span id="income-count" class="text-xs font-medium text-slate-500 dark:text-slate-400">0 viajes</span>
+                </div>
+
+                <form id="income-form" class="flex gap-2">
+                    <div class="flex-1 flex gap-2">
+                        <input id="income-amount" type="number" inputmode="numeric" placeholder="Monto $" required
+                            class="w-1/2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-3 text-base font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <input id="income-note" type="text" placeholder="Nota (opcional)"
+                            class="w-1/2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <button type="submit" class="w-14 shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-2xl flex items-center justify-center shadow-md shadow-emerald-600/20 transition">
+                        +
+                    </button>
+                </form>
+
+                <!-- Lista de Ingresos -->
+                <ul id="income-list" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                    <!-- Dinámico -->
+                </ul>
+            </section>
+
+            <!-- Casillero 2: Egresos (Mis pagos/gastos) -->
+            <section class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-rose-700 dark:text-rose-400 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                        Egresos (Gastos / Pagos)
+                    </h2>
+                    <span id="expense-count" class="text-xs font-medium text-slate-500 dark:text-slate-400">0 gastos</span>
+                </div>
+
+                <form id="expense-form" class="flex gap-2">
+                    <div class="flex-1 flex gap-2">
+                        <input id="expense-amount" type="number" inputmode="numeric" placeholder="Monto $" required
+                            class="w-1/2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-3 text-base font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500">
+                        <input id="expense-note" type="text" placeholder="Ej: Nafta, peaje"
+                            class="w-1/2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500">
+                    </div>
+                    <button type="submit" class="w-14 shrink-0 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold text-2xl flex items-center justify-center shadow-md shadow-rose-600/20 transition">
+                        +
+                    </button>
+                </form>
+
+                <!-- Lista de Egresos -->
+                <ul id="expense-list" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                    <!-- Dinámico -->
+                </ul>
+            </section>
+
+            <!-- Casillero 3: Configuración de Porcentaje (%) -->
+            <section class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-3">
+                <h2 class="text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                    Mi Porcentaje de Jornada (%)
+                </h2>
+
+                <div class="flex items-center gap-3">
+                    <div class="relative w-28 shrink-0">
+                        <input id="percentage-input" type="number" inputmode="decimal" min="0" max="100" step="1"
+                            class="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 pl-3 pr-8 py-3 text-lg font-bold text-center focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">%</span>
+                    </div>
+
+                    <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Se calcula siempre sobre el total de Ingresos.
+                    </p>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                    El porcentaje se guarda automáticamente en tu teléfono.
+                </p>
+            </section>
+
+            <!-- Botón Cerrar Día / Nuevo Día -->
+            <div class="pt-2">
+                <button id="btn-close-day" class="w-full py-3.5 rounded-2xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-sm hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-[0.99] transition flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                    </svg>
+                    Cerrar Día / Nuevo Día
+                </button>
+            </div>
+        </main>
+
+        <!-- Contenido Pestaña: HISTORIAL -->
+        <main id="tab-history" class="flex-1 p-4 space-y-4 hidden">
+            <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold">Historial de Días Cerrados</h2>
+                <button id="btn-clear-history" class="text-xs font-medium text-rose-500 hover:underline hidden">
+                    Borrar todo
+                </button>
+            </div>
+            <div id="history-list" class="space-y-3">
+                <!-- Dinámico -->
+            </div>
+        </main>
+
+        <!-- Barra de Navegación Inferior (Estilo Android) -->
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex z-20">
+            <button data-tab="today" class="nav-btn flex-1 py-3 flex flex-col items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold text-xs transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                </svg>
+                <span>Jornada</span>
+            </button>
+            <button data-tab="history" class="nav-btn flex-1 py-3 flex flex-col items-center gap-1 text-slate-500 dark:text-slate-400 font-medium text-xs transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <span>Historial</span>
+            </button>
+        </nav>
+
+    </div>
+
+    <!-- Modal de Confirmación Personalizado (Sin alert/confirm nativo) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xs w-full p-5 shadow-2xl space-y-4 animate-fade-in">
+            <h3 id="modal-title" class="text-base font-bold">¿Cerrar el día actual?</h3>
+            <p id="modal-desc" class="text-sm text-slate-600 dark:text-slate-400">
+                Se guardará un resumen en el historial y se limpiarán los movimientos de hoy para arrancar una nueva jornada.
+            </p>
+            <div class="flex gap-2 pt-2">
+                <button id="modal-cancel" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-sm active:scale-95 transition">
+                    Cancelar
+                </button>
+                <button id="modal-confirm" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm active:scale-95 transition">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast de notificación rápida -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold px-4 py-2 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
+        Guardado
+    </div>
+
+    <script>
+        /**
+         * Claves para almacenamiento local en el dispositivo
+         */
+        const STORAGE_KEYS = {
+            STATE: 'remis_control_state_v1',
+            HISTORY: 'remis_control_history_v1',
+            THEME: 'remis_control_theme_v1'
+        };
+
+        /**
+         * Estado por defecto de la aplicación
+         */
+        let state = {
+            incomes: [],        // { id, amount, note, time }
+            expenses: [],       // { id, amount, note, time }
+            percentage: 30      // Porcentaje por defecto (siempre sobre Ingresos)
+        };
+
+        let history = [];
+        let pendingModalAction = null;
+
+        // Formateador de moneda estilo Argentina (ej: $ 45.000)
+        const formatMoney = (value) => {
+            const num = Math.round(Number(value) || 0);
+            const sign = num < 0 ? '- ' : '';
+            return `${sign}$ ${Math.abs(num).toLocaleString('es-AR')}`;
+        };
+
+        // Obtener hora actual corta (HH:MM)
+        const getCurrentTime = () => {
+            return new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+        };
+
+        // Mostrar toast breve
+        let toastTimer;
+        const showToast = (msg) => {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 1800);
+        };
+
+        // Cargar datos desde localStorage
+        const loadData = () => {
+            try {
+                const savedState = localStorage.getItem(STORAGE_KEYS.STATE);
+                if (savedState) {
+                    state = { ...state, ...JSON.parse(savedState) };
+                }
+                const savedHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
+                if (savedHistory) {
+                    history = JSON.parse(savedHistory);
+                }
+                const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
+                if (savedTheme === 'light') {
+                    document.documentElement.classList.remove('dark');
+                } else {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {
+                console.error('Error cargando datos locales:', e);
+            }
+        };
+
+        // Guardar estado actual en localStorage
+        const saveState = () => {
+            try {
+                localStorage.setItem(STORAGE_KEYS.STATE, JSON.stringify(state));
+            } catch (e) {
+                console.error('Error guardando estado:', e);
+            }
+        };
+
+        // Guardar historial en localStorage
+        const saveHistory = () => {
+            try {
+                localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(history));
+            } catch (e) {
+                console.error('Error guardando historial:', e);
+            }
+        };
+
+        // Calcular totales y renderizar todo el Dashboard y listas
+        const render = () => {
+            const totalIncome = state.incomes.reduce((acc, item) => acc + Number(item.amount), 0);
+            const totalExpense = state.expenses.reduce((acc, item) => acc + Number(item.amount), 0);
+            const totalNet = totalIncome - totalExpense;
+
+            const myMoney = totalIncome * ((Number(state.percentage) || 0) / 100);
+
+            // Actualizar Dashboard
+            document.getElementById('total-income').textContent = formatMoney(totalIncome);
+            document.getElementById('total-expense').textContent = formatMoney(totalExpense);
+            document.getElementById('total-net').textContent = formatMoney(totalNet);
+            document.getElementById('total-my-money').textContent = formatMoney(myMoney);
+            document.getElementById('dash-pct-label').textContent = state.percentage;
+
+            // Actualizar input de configuración
+            const pctInput = document.getElementById('percentage-input');
+            if (document.activeElement !== pctInput) {
+                pctInput.value = state.percentage;
+            }
+
+            // Contadores
+            document.getElementById('income-count').textContent =
+                `${state.incomes.length} ${state.incomes.length === 1 ? 'viaje' : 'viajes'}`;
+            document.getElementById('expense-count').textContent =
+                `${state.expenses.length} ${state.expenses.length === 1 ? 'gasto' : 'gastos'}`;
+
+            // Renderizar lista de Ingresos
+            const incomeList = document.getElementById('income-list');
+            if (state.incomes.length === 0) {
+                incomeList.innerHTML = `<li class="text-xs text-slate-400 text-center py-2">Sin ingresos cargados hoy</li>`;
+            } else {
+                incomeList.innerHTML = state.incomes.slice().reverse().map(item => `
+                    <li class="animate-fade-in flex items-center justify-between bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5">
+                        <div class="min-w-0 pr-2">
+                            <p class="text-sm font-bold text-emerald-600 dark:text-emerald-400">${formatMoney(item.amount)}</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 truncate">${item.note || 'Pago de remis'} • ${item.time}</p>
+                        </div>
+                        <button onclick="deleteIncome('${item.id}')" class="p-2 text-slate-400 hover:text-rose-500 active:scale-90 transition" aria-label="Borrar ingreso">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                            </svg>
+                        </button>
+                    </li>
+                `).join('');
+            }
+
+            // Renderizar lista de Egresos
+            const expenseList = document.getElementById('expense-list');
+            if (state.expenses.length === 0) {
+                expenseList.innerHTML = `<li class="text-xs text-slate-400 text-center py-2">Sin gastos cargados hoy</li>`;
+            } else {
+                expenseList.innerHTML = state.expenses.slice().reverse().map(item => `
+                    <li class="animate-fade-in flex items-center justify-between bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5">
+                        <div class="min-w-0 pr-2">
+                            <p class="text-sm font-bold text-rose-600 dark:text-rose-400">${formatMoney(item.amount)}</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 truncate">${item.note || 'Gasto'} • ${item.time}</p>
+                        </div>
+                        <button onclick="deleteExpense('${item.id}')" class="p-2 text-slate-400 hover:text-rose-500 active:scale-90 transition" aria-label="Borrar egreso">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                            </svg>
+                        </button>
+                    </li>
+                `).join('');
+            }
+
+            renderHistory();
+        };
+
+        // Renderizar pestaña de Historial
+        const renderHistory = () => {
+            const historyList = document.getElementById('history-list');
+            const clearBtn = document.getElementById('btn-clear-history');
+
+            if (history.length === 0) {
+                clearBtn.classList.add('hidden');
+                historyList.innerHTML = `
+                    <div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-slate-400 text-sm">
+                        Todavía no hay días cerrados.<br>Al tocar "Cerrar Día", el resumen aparecerá acá.
+                    </div>
+                `;
+                return;
+            }
+
+            clearBtn.classList.remove('hidden');
+            historyList.innerHTML = history.map(day => `
+                <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 capitalize">${day.date}</span>
+                        <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">${day.percentage}%</span>
+                    </div>
+                    <div class="flex items-baseline justify-between">
+                        <span class="text-xs text-slate-500 dark:text-slate-400">Mi dinero:</span>
+                        <span class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">${formatMoney(day.myMoney)}</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 dark:border-slate-700/60 text-xs">
+                        <div>
+                            <p class="text-slate-400">Ingresos</p>
+                            <p class="font-semibold">${formatMoney(day.totalIncome)}</p>
+                        </div>
+                        <div>
+                            <p class="text-slate-400">Egresos</p>
+                            <p class="font-semibold text-rose-500">${formatMoney(day.totalExpense)}</p>
+                        </div>
+                        <div>
+                            <p class="text-slate-400">Neto</p>
+                            <p class="font-semibold text-sky-500">${formatMoney(day.totalNet)}</p>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        };
+
+        // Funciones globales para eliminar ítems
+        window.deleteIncome = (id) => {
+            state.incomes = state.incomes.filter(i => i.id !== id);
+            saveState();
+            render();
+            showToast('Ingreso eliminado');
+        };
+
+        window.deleteExpense = (id) => {
+            state.expenses = state.expenses.filter(e => e.id !== id);
+            saveState();
+            render();
+            showToast('Egreso eliminado');
+        };
+
+        // Abrir modal de confirmación
+        const openModal = (title, desc, onConfirm) => {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-desc').textContent = desc;
+            pendingModalAction = onConfirm;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        const closeModal = () => {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            pendingModalAction = null;
+        };
+
+        // Inicialización de eventos al cargar el DOM
+        document.addEventListener('DOMContentLoaded', () => {
+            // Mostrar fecha actual
+            const dateStr = new Date().toLocaleDateString('es-AR', {
+                weekday: 'long', day: 'numeric', month: 'long'
+            });
+            document.getElementById('current-date').textContent = dateStr;
+
+            loadData();
+            render();
+
+            // Formulario de Ingresos
+            document.getElementById('income-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const amountEl = document.getElementById('income-amount');
+                const noteEl = document.getElementById('income-note');
+                const amount = parseFloat(amountEl.value);
+                if (!amount || amount <= 0) return;
+
+                state.incomes.push({
+                    id: Date.now().toString(),
+                    amount,
+                    note: noteEl.value.trim(),
+                    time: getCurrentTime()
+                });
+
+                amountEl.value = '';
+                noteEl.value = '';
+                saveState();
+                render();
+                showToast('Ingreso sumado');
+            });
+
+            // Formulario de Egresos
+            document.getElementById('expense-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const amountEl = document.getElementById('expense-amount');
+                const noteEl = document.getElementById('expense-note');
+                const amount = parseFloat(amountEl.value);
+                if (!amount || amount <= 0) return;
+
+                state.expenses.push({
+                    id: Date.now().toString(),
+                    amount,
+                    note: noteEl.value.trim(),
+                    time: getCurrentTime()
+                });
+
+                amountEl.value = '';
+                noteEl.value = '';
+                saveState();
+                render();
+                showToast('Egreso registrado');
+            });
+
+            // Cambio de Porcentaje
+            document.getElementById('percentage-input').addEventListener('input', (e) => {
+                let val = parseFloat(e.target.value);
+                if (isNaN(val)) val = 0;
+                if (val < 0) val = 0;
+                if (val > 100) val = 100;
+                state.percentage = val;
+                saveState();
+                render();
+            });
+
+            // Botón Cerrar Día / Nuevo Día
+            document.getElementById('btn-close-day').addEventListener('click', () => {
+                if (state.incomes.length === 0 && state.expenses.length === 0) {
+                    showToast('No hay movimientos para cerrar');
+                    return;
+                }
+                openModal(
+                    '¿Cerrar el día actual?',
+                    'Se guardará el resumen en el Historial y se limpiarán los movimientos de hoy para arrancar una nueva jornada.',
+                    () => {
+                        const totalIncome = state.incomes.reduce((acc, i) => acc + Number(i.amount), 0);
+                        const totalExpense = state.expenses.reduce((acc, e) => acc + Number(e.amount), 0);
+                        const totalNet = totalIncome - totalExpense;
+                        const myMoney = totalIncome * ((Number(state.percentage) || 0) / 100);
+
+                        history.unshift({
+                            id: Date.now().toString(),
+                            date: new Date().toLocaleDateString('es-AR', {
+                                weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+                            }),
+                            totalIncome,
+                            totalExpense,
+                            totalNet,
+                            percentage: state.percentage,
+                            myMoney
+                        });
+
+                        state.incomes = [];
+                        state.expenses = [];
+                        saveHistory();
+                        saveState();
+                        render();
+                        showToast('Día cerrado y guardado');
+                    }
+                );
+            });
+
+            // Botón Borrar todo el historial
+            document.getElementById('btn-clear-history').addEventListener('click', () => {
+                openModal(
+                    '¿Borrar todo el historial?',
+                    'Esta acción eliminará todos los días guardados y no se puede deshacer.',
+                    () => {
+                        history = [];
+                        saveHistory();
+                        render();
+                        showToast('Historial borrado');
+                    }
+                );
+            });
+
+            // Eventos Modal
+            document.getElementById('modal-cancel').addEventListener('click', closeModal);
+            document.getElementById('modal-confirm').addEventListener('click', () => {
+                if (pendingModalAction) pendingModalAction();
+                closeModal();
+            });
+
+            // Navegación por pestañas inferiores
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const target = btn.dataset.tab;
+                    document.getElementById('tab-today').classList.toggle('hidden', target !== 'today');
+                    document.getElementById('tab-history').classList.toggle('hidden', target !== 'history');
+
+                    document.querySelectorAll('.nav-btn').forEach(b => {
+                        const isActive = b.dataset.tab === target;
+                        b.classList.toggle('text-emerald-600', isActive);
+                        b.classList.toggle('dark:text-emerald-400', isActive);
+                        b.classList.toggle('font-semibold', isActive);
+                        b.classList.toggle('text-slate-500', !isActive);
+                        b.classList.toggle('dark:text-slate-400', !isActive);
+                    });
+                });
+            });
+
+            // Toggle Modo Oscuro / Claro
+            document.getElementById('theme-toggle').addEventListener('click', () => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+            });
+        });
+    </script>
+</body>
+</html>
